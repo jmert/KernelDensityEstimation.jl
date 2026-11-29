@@ -67,10 +67,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Install Julia
+      - name: Install Julia for Downgrade
         uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ matrix.version }}
+          # use Julia v1.10 to resolve for v1.9 tests because Resolver.jl only works for
+          # Julia v1.10+
+          version: ${{ case(matrix.version == '1.9', '1.10', matrix.version) }}
 
       - name: Setup Julia cache
         uses: julia-actions/cache@v3
@@ -101,8 +103,23 @@ jobs:
           skip: "LinearAlgebra,Logging,Random,Statistics,Test"
           julia_version: ${{ matrix.version }}
 
+      - name: Allow executable stack with Julia v1.9
+        if: ${{ matrix.version == '1.9' }}
+        run: |
+          # New versions of glibc don't allow executable stack, Julia v1.9 comes
+          # with a build of openlibm which uses that.  Ref:
+          # <https://github.com/JuliaLang/julia/issues/57250#issuecomment-2834911167>.
+          echo "GLIBC_TUNABLES=glibc.rtld.execstack=2" | tee -a "${GITHUB_ENV}"
+
+      # now switch to using the desired test version of Julia
+      - name: Install Julia for Tests
+        uses: julia-actions/setup-julia@v3
+        with:
+          version: ${{ matrix.version }}
+
       - name: Run test suite
         run: |
+          julia --startup-file=no --version
           julia --project=test --color=yes -e '
             import Pkg
             Pkg.develop(Pkg.PackageSpec(path=pwd()))
