@@ -640,9 +640,10 @@ function _bandwidth_bbox(info::MultivariateKDEInfo{U,N}) where {U,N}
         # is given by the expression
         #   x_i = \sqrt{Σ_ii} = \sqrt{l_i ⋅ l_i}
         # where l_i = L{ji} is the i-th row of the Cholesky lower factor matrix
-        L = bandwidth.L
-        ntuple(Val(N)) do ii
-            xmax_i = sqrt(sum(abs2, @view L[ii, :]))
+        let L = bandwidth.L
+            ntuple(Val(N)) do ii
+                xmax_i = sqrt(sum(abs2, @view L[ii, :]))
+            end
         end
     end
     return bandwidth, bbox
