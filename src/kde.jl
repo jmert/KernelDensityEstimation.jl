@@ -721,7 +721,7 @@ end
 
 
 # specialized 1D case
-function kernel_gaussian((x,)::Tuple{StepRangeLen}, σ)
+function kernel_gaussian((x,)::Tuple{StepRangeLen}, σ::Real)
     # N.B. Mathematically normalizing the kernel with the expected factor of
     #          Δx / σ / sqrt(2T(π))
     #      breaks down when σ << Δx. Instead of trying to work around that, take the easy
