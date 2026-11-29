@@ -135,14 +135,14 @@ function _histogram!(binning::B,
 end
 
 __hist_eltype(eltypes) = _invunit(typeof(mapreduce(oneunit, *, eltypes)))
-_hist_eltype(edges::Tuple{Vararg{AbstractRange}}) = __hist_eltype(map(eltype, edges))
-_hist_eltype(edges::Tuple{Vararg{HistEdge}}) = __hist_eltype(map(eltype, edges))
+_hist_eltype(edges::Tuple{AbstractRange,Vararg{AbstractRange}}) = __hist_eltype(map(eltype, edges))
+_hist_eltype(edges::Tuple{HistEdge,Vararg{HistEdge}}) = __hist_eltype(map(eltype, edges))
 
-_hist_size(edges::Tuple{Vararg{HistEdge}}) = map(e -> e.nbin, edges)
+_hist_size(edges::Tuple{HistEdge,Vararg{HistEdge}}) = map(e -> e.nbin, edges)
 
 function _histogram(binning::AbstractBinningKDE,
-                    data::Tuple{Vararg{AbstractVector,N}},
-                    edges::Tuple{Vararg{HistEdge,N}};
+                    data::Tuple{AbstractVector,Vararg{AbstractVector,N}},
+                    edges::Tuple{HistEdge,Vararg{HistEdge,N}};
                     weights::Union{Nothing,<:AbstractVector} = nothing
                    ) where {N}
     hist = zeros(_hist_eltype(edges), _hist_size(edges)...)
@@ -150,8 +150,8 @@ function _histogram(binning::AbstractBinningKDE,
     return hist
 end
 function _histogram(binning::AbstractBinningKDE,
-                    data::Tuple{Vararg{AbstractVector,N}},
-                    edges::Tuple{Vararg{AbstractRange,N}};
+                    data::Tuple{AbstractVector,Vararg{AbstractVector,N}},
+                    edges::Tuple{AbstractRange,Vararg{AbstractRange,N}};
                     weights::Union{Nothing,<:AbstractVector} = nothing
                    ) where {N}
     edges′ = map(HistEdge, edges)
