@@ -47,7 +47,11 @@ at this time are:
 abstract type FigureBlock <: Expanders.NestedExpanderPipeline end
 
 Selectors.order(::Type{FigureBlock}) = 50.0
-Selectors.matcher(::Type{FigureBlock}, node, page, doc) = Documenter.iscode(node, r"^@figure")
+if isdefined(Documenter, :iscodelang)
+    Selectors.matcher(::Type{FigureBlock}, node, page, doc) = Documenter.iscodelang(node, "@figure")
+else
+    Selectors.matcher(::Type{FigureBlock}, node, page, doc) = Documenter.iscode(node, r"^@figure")
+end
 
 param_regex = r"""
     (?<name>\w+) # word-like name
