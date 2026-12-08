@@ -605,7 +605,7 @@ function init(method::K,
             if N == 1
                 bw *= neff ^ p
             else
-                rmul!(bw.UL, neff ^ 0.5p)
+                rmul!(bw.UL, neff ^ p)
             end
         end
         info.bandwidth = bw
