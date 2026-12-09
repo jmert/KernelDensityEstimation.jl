@@ -26,7 +26,7 @@ function _neff_covar(coords::Tuple{Vararg{AbstractVector,N}},
                      lo::Tuple{Vararg{Any,N}},
                      hi::Tuple{Vararg{Any,N}},
                      weights::Union{Nothing,<:AbstractVector}) where {N}
-    T = promote_type(map(_unitless∘eltype, coords)...)
+    T = promote_type(map(_unitless ∘ float ∘ eltype, coords)...)
     wsum = wsqr = isnothing(weights) ? zero(T) : zero(eltype(weights))
 
     x = zeros(T, N)
@@ -74,7 +74,7 @@ function _neff_covar(coords::Tuple{AbstractVector},
                      lo::Tuple{Any},
                      hi::Tuple{Any},
                      weights::Union{Nothing,<:AbstractVector})
-    T = promote_type(map(_unitless∘eltype, coords)...)
+    T = promote_type(map(_unitless ∘ float ∘ eltype, coords)...)
     wsum = wsqr = isnothing(weights) ? zero(T) : zero(eltype(weights))
 
     x = zero(T)
@@ -141,7 +141,7 @@ function bandwidth(::SilvermanBandwidth,
                    bounds::Tuple{Vararg{Tuple{Any,Any,Boundary.T},N}},
                    weights::Union{Nothing,<:AbstractVector} = nothing
                    ) where {N}
-    T = promote_type(map(_unitless∘eltype, data)...)
+    T = promote_type(map(_unitless ∘ float ∘ eltype, data)...)
     lo = map(b -> b[1], bounds)
     hi = map(b -> b[2], bounds)
     neff, Σ = _neff_covar(data, lo, hi, weights)
@@ -194,7 +194,7 @@ function bandwidth(::SilvermanBandwidth,
                    bounds::Tuple{Tuple{Any,Any,Boundary.T}},
                    weights::Union{Nothing,<:AbstractVector} = nothing
                    )
-    T = promote_type(map(_unitless∘eltype, data)...)
+    T = promote_type(map(_unitless ∘ float ∘ eltype, data)...)
     lo = (bounds[1][1],)
     hi = (bounds[1][2],)
     neff, Σ = _neff_covar(data, lo, hi, weights)
@@ -378,11 +378,13 @@ Base.@kwdef struct ISJBandwidth{B<:AbstractBinningKDE,R<:Real} <: AbstractBandwi
     fallback::Bool = true
 end
 
-function bandwidth(isj::ISJBandwidth{<:Any},
-                   data::Tuple{AbstractVector{T}},
-                   bounds::Tuple{Tuple{T, T, Boundary.T}},
-                   weights::Union{Nothing, <:AbstractVector} = nothing
-                   ) where {T}
+function bandwidth(isj::ISJBandwidth,
+                   data::Tuple{AbstractVector},
+                   bounds::Tuple{Tuple{Any,Any,Boundary.T}},
+                   weights::Union{Nothing,<:AbstractVector} = nothing
+                   )
+    T = float(eltype(first(data)))
+    U = _unitless(T)
     # The Silverman bandwidth estimator should be sufficient to obtain a fine-enough
     # binning that the ISJ algorithm can iterate.
     # We need a histogram, so just reuse the binning base case of the estimator pipeline
@@ -392,7 +394,7 @@ function bandwidth(isj::ISJBandwidth{<:Any},
 
     bandwidth = info.bandwidth[1]
     neff = info.neffective
-    Δx = (tmp = step(x); tmp / oneunit(tmp))
+    Δx = step(x) / oneunit(T)
     # The core of the ISJ algorithm works in a normalized unit system where Δx = 1.
     # Two things of note:
     #
@@ -402,7 +404,7 @@ function bandwidth(isj::ISJBandwidth{<:Any},
     h₀ = bandwidth / Δx
     #   2. Via the Fourier scaling theorem, f(x / Δx) ⇔ Δx × f̂(k), we must scale the DCT
     #      by the grid step size.
-    f̂ = similar(f, _unitless(T))
+    f̂ = similar(f, U)
     @simd for I in eachindex(f)
         @inbounds f̂[I] = f[I] * oneunit(T)
     end

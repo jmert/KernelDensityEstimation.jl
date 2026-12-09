@@ -162,6 +162,14 @@ end
         @test h₁ ≈ γ * std(z, corrected = false)
     end
 
+    @testset "Non-float input types" begin
+        # integer inputs are promoted to floats
+        xi = round.(Int, 100 .* randn(500))
+        bounds = (-600, 600, KDE.Open)
+        @test (@inferred KDE.bandwidth(estim, xi, bounds)) isa Float64
+        @test KDE.bandwidth(estim, xi, bounds) == KDE.bandwidth(estim, Float64.(xi), bounds)
+    end
+
     @testset "Unitful numbers" begin
         σ′ = Quantity(rv_norm_σ, u"m")
         r′ = Quantity.(view(rv_norm_long, 1:100), u"m")
@@ -262,6 +270,15 @@ end # Silverman Bandwidth
           KDE.bandwidth(SilvermanBandwidth(), args...)
     @test_throws(ErrorException("ISJ estimator failed to converge. More data is needed."),
                  KDE.bandwidth(ISJBandwidth(fallback = false), args...))
+
+    @testset "Non-float input types" begin
+        # integer inputs are promoted to floats
+        xi = round.(Int, 100 .* randn(500))
+        estim = KDE.ISJBandwidth(fallback = false)
+        bounds = (-600, 600, KDE.Open)
+        @test (@inferred KDE.bandwidth(estim, xi, bounds)) isa Float64
+        @test KDE.bandwidth(estim, xi, bounds) == KDE.bandwidth(estim, Float64.(xi), bounds)
+    end
 
     @testset "Unitful numbers" begin
         σ = Quantity(rv_norm_σ, u"m")
