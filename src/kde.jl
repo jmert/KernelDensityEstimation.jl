@@ -181,13 +181,17 @@ bounds(data::AbstractVector, spec::Union{BoundsLims,BoundsSpec}) = bounds((data,
 
 
 """
-    neff = effective_samples(data, bounds, weights = nothing)
+    neff = effective_samples(
+        data::Tuple{Vararg{AbstractVector,N}},
+        bounds::Tuple{Vararg{BoundsSpec,N}},
+        weights::Union{Nothing,AbstractVector} = nothing
+    ) where {N}
 
 Calculate the effective sample size of the given `weights` using the Kish effective
 sample size definition
 
 ```math
-    n_\\mathrm{eff} = \\sum w_i / \\sum w_i^2
+    n_\\mathrm{eff} = \\frac{\\left(\\sum_i w_i\\right)^2}{\\sum_i w_i^2}
 ```
 
 where weights corresponding to `data` not within the given `bounds` are skipped.
