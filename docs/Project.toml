@@ -21,6 +21,7 @@ KernelDensityEstimation = {path = ".."}
 [compat]
 CairoMakie = ">=0.15.9"
 Documenter = "1.3"
+DocumenterCitations = "1.5"
 DocumenterInterLinks = "1"
 KernelDensity = "0.6"
 Makie = "0.24"

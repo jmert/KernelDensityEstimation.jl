@@ -4,7 +4,7 @@ version = "0.8.2"
 authors = ["Justin Willmert <justin@willmert.me>"]
 
 [workspace]
-projects = ["docs", "test"]
+projects = ["test"]
 
 [deps]
 FFTW = "7a1cc6ca-52ef-59f5-83cd-3a7055c09341"

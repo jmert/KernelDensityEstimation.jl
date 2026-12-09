@@ -38,7 +38,6 @@ makedocs(
         Documenter.HTML(
             mathengine = Documenter.MathJax3(),
             assets = String[
-                "assets/citations.css",
                 "assets/overrides.css",
             ],
         ),
