@@ -2,10 +2,6 @@
 CurrentModule = KernelDensityEstimation
 CollapsedDocStrings = true
 ```
-```@setup
-using CairoMakie
-update_theme!(size = (400, 300))
-```
 
 # Package Extensions
 
