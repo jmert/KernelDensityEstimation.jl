@@ -139,6 +139,9 @@ end
 
 
 @moduletestset "Plots" begin
+    # render to GR's null device to avoid opening plot windows during tests
+    ENV["GKSwstype"] = "nul"
+
     using Plots
 
     rv = rand(1000)
