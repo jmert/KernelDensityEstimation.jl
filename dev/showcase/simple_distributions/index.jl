@@ -2,7 +2,7 @@ using CairoMakie
 if Base.isinteractive()
     using GLMakie
 end
-import Makie: LaTeXString
+import .Makie: LaTeXString
 
 import KernelDensityEstimation as KDE
 using .KDE
