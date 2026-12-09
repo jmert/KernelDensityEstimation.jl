@@ -11,6 +11,16 @@ Depth = 2:2
 
 ---
 
+## v0.8.3 — 2026 Dec 08
+
+- Eliminated unnecessary variable boxing in closures, improving codegen quality.
+- Fixed method ambiguities among several internal functions.
+- Fixed a mistake in the higher-order estimator adjustment to the bandwidth when applied to multivariate systems;
+  the scaling was accidentally the square root of the intended scaling factor and mismatched the univariate case.
+- Further improved support for estimating over integer arrays.
+
+---
+
 ## v0.8.2 — 2026 Aug 11
 
 - Properly support estimating over integer arrays which require binning and convolving with floating point spans.
