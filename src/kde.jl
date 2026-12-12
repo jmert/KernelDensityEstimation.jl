@@ -1109,7 +1109,7 @@ function estimate(method::MultiplicativeBiasKDE, binned::MultivariateKDE{<:Any,N
     # use the pilot KDE to flatten the unsmoothed histogram
     @inline nonzero(x) = iszero(x) ? one(x) : x * oneunit(T)
     @simd for ii in I
-        @inbounds binned.f[ii] /= nonzero(pilot.f[ii])
+        @inbounds binned.density[ii] /= nonzero(pilot.density[ii])
     end
 
     # then run KDE again on the flattened distribution
@@ -1117,7 +1117,7 @@ function estimate(method::MultiplicativeBiasKDE, binned::MultivariateKDE{<:Any,N
 
     # unflatten and return
     @simd for ii in I
-        @inbounds iter.f[ii] *= nonzero(pilot.f[ii])
+        @inbounds iter.density[ii] *= nonzero(pilot.density[ii])
     end
     return iter, info
 end

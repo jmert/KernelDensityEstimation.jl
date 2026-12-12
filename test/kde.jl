@@ -673,6 +673,50 @@ end
     @test all(isapprox.(K.density .* prod(step, K.axes), 1 / nbins^3, atol = 1e-3))
 end
 
+@testset "Multiplicative Bias Correction" begin
+    nbins = 11  # use odd value to have symmetry
+    nsamp = 10nbins
+    Δx = 1.0 / nbins
+
+    v_uniform = range(-1, 1, length = nsamp)
+    p_uniform = 1.0 / nbins
+
+    # Multiplicative bias correction has no impact on a flat distribution (and will be
+    # exactly equal to the underlying normalized linear boundary correction)
+    bc1 = _bounds(bc = :closed)
+    (x, f), _ = estimate(KDE.MultiplicativeBiasKDE(), (v_uniform,);
+                         bounds = bc1, nbins = (nbins,), bandwidth = Δx)
+    @test all(isapprox.(f .* step(x), p_uniform, atol = 1e-3))  # approximately p_uniform
+
+    # repeat similar tests for 2D and 3D, which can differ in implementation details from 1D
+
+    # normalization correction
+    v2_uniform = (
+        vec(repeat(reshape(v_uniform, :, 1), outer = (1, nsamp))),
+        vec(repeat(reshape(v_uniform, 1, :), outer = (nsamp, 1))),
+    )
+    v3_uniform = (
+        vec(repeat(reshape(v_uniform, :, 1, 1), outer = (1, nsamp, nsamp))),
+        vec(repeat(reshape(v_uniform, 1, :, 1), outer = (nsamp, 1, nsamp))),
+        vec(repeat(reshape(v_uniform, 1, 1, :), outer = (nsamp, nsamp, 1))),
+    )
+    bc2 = ((only(_bounds(bc = :closed)) for _ in 1:2)...,)
+    bc3 = ((only(_bounds(bc = :closed)) for _ in 1:3)...,)
+    (x, y, f), _ = estimate(KDE.MultiplicativeBiasKDE(), v2_uniform;
+                            bounds = bc2, nbins = (nbins, nbins), bandwidth = 2Δx)
+    @test all(isapprox.(f .* (step(x) * step(y)), 1 / nbins^2, atol = 1e-3))
+    (x, y, f), _ = estimate(KDE.MultiplicativeBiasKDE(), v2_uniform;
+                            bounds = bc2, nbins = (nbins, nbins), bandwidth = 6Δx)
+    @test all(isapprox.(f .* (step(x) * step(y)), 1 / nbins^2, atol = 1e-3))
+
+    K, _ = estimate(KDE.MultiplicativeBiasKDE(), v3_uniform;
+                    bounds = bc3, nbins = (nbins, nbins, nbins), bandwidth = 2Δx)
+    @test all(isapprox.(K.density .* prod(step, K.axes), 1 / nbins^3, atol = 1e-3))
+    K, _ = estimate(KDE.MultiplicativeBiasKDE(), v3_uniform;
+                    bounds = bc3, nbins = (nbins, nbins, nbins), bandwidth = 6Δx)
+    @test all(isapprox.(K.density .* prod(step, K.axes), 1 / nbins^3, atol = 1e-3))
+end
+
 @testset "Type Handling" begin
     kws = (; method = KDE.MultiplicativeBiasKDE(), bandwidth = KDE.ISJBandwidth())
     rv = rv_norm_x
