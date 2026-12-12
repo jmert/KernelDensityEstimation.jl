@@ -77,9 +77,7 @@ function _neff_covar(coords::Tuple{AbstractVector},
     T = promote_type(map(_unitless ∘ float ∘ eltype, coords)...)
     wsum = wsqr = isnothing(weights) ? zero(T) : zero(eltype(weights))
 
-    x = zero(T)
     μ = zero(T)
-    μ₋₁ = zero(T)
     Σ = zero(T)
     I = isnothing(weights) ? eachindex(coords...) : eachindex(weights, coords...)
     for ii in I
@@ -233,7 +231,7 @@ module ISJ
         end
 
         c, fc = a, fa
-        d = s = b
+        d = b
         mflag = true
 
         while true

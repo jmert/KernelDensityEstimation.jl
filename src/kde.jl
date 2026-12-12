@@ -646,7 +646,7 @@ function _bandwidth_bbox(info::MultivariateKDEInfo{U,N}) where {U,N}
         # where l_i = L{ji} is the i-th row of the Cholesky lower factor matrix
         let L = bandwidth.L
             ntuple(Val(N)) do ii
-                xmax_i = sqrt(sum(abs2, @view L[ii, :]))
+                sqrt(sum(abs2, @view L[ii, :]))
             end
         end
     end
@@ -1017,7 +1017,6 @@ function estimate(method::LinearBoundaryKDE, binned::BivariateKDE, info::Bivaria
 end
 
 function estimate(method::LinearBoundaryKDE, binned::MultivariateKDE{<:Any,N}, info::MultivariateKDEInfo{<:Any,N}) where {N}
-    h = binned.density
     basic, info = estimate(BasicKDE(method.binning), binned, info)
     xs, f = basic.axes, basic.density
 
