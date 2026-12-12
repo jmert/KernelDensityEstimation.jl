@@ -569,7 +569,8 @@ end
 end
 
 """
-    data, weights, details = init(method::K,
+    data, weights, info = init(
+            method::K,
             data::Tuple{Vararg{AbstractVector,N}},
             weights::Union{Nothing,<:AbstractVector} = nothing;
             bounds = nothing,

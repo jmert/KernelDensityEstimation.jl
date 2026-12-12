@@ -116,6 +116,39 @@ end
     # also test that default values work
     @test @inferred(init(method, ([1.0],), bandwidth = 1.0)) isa RT
 
+    SB = KDE.SilvermanBandwidth()
+    x1 = ([1.0],)
+    x2 = ([1.0], [1.0])
+    x3 = ([1.0], [1.0], [1.0])
+
+    # info.bounds is passed through as-is and interpreted by KDE.bounds()
+    struct BoundsTester end
+    KDE.bounds(::Tuple{Vararg{Any, N}}, ::BoundsTester) where {N} = ntuple(i -> (0.0, i, KDE.Open), Val(N))
+    _, _, info = init(method, x1; bandwidth = SB, bounds = BoundsTester())
+    @test info.bounds === BoundsTester()
+    @test info.domain == ((0.0, 1, KDE.Open),)
+    _, _, info = init(method, x2; bandwidth = SB, bounds = BoundsTester())
+    @test info.bounds === BoundsTester()
+    @test info.domain == ((0.0, 1, KDE.Open), (0.0, 2, KDE.Open))
+    _, _, info = init(method, x3; bandwidth = SB, bounds = BoundsTester())
+    @test info.bounds === BoundsTester()
+    @test info.domain == ((0.0, 1, KDE.Open), (0.0, 2, KDE.Open), (0.0, 3, KDE.Open))
+
+    # info.bwratio defaults to 8x for each dimension, otherwise must be a correctly-sized
+    # real tuple
+    _, _, info = init(method, x1, bandwidth = SB)
+    @test info.bwratio === (8.0,)
+    _, _, info = init(method, x2, bandwidth = SB)
+    @test info.bwratio === (8.0, 8.0)
+    _, _, info = init(method, x3, bandwidth = SB)
+    @test info.bwratio === (8.0, 8.0, 8.0)
+    _, _, info = init(method, x1, bandwidth = SB, bwratio = (0x1,))
+    @test info.bwratio === (1.0,)
+    _, _, info = init(method, x2, bandwidth = SB, bwratio = (0x1, 2f0))
+    @test info.bwratio === (1.0, 2.0)
+    _, _, info = init(method, x3, bandwidth = SB, bwratio = (0x1, 2f0, 3))
+    @test info.bwratio === (1.0, 2.0, 3.0)
+
     # Unused options that make it down to the option processing step log a warning message
     @test_logs((:warn, "Unused keyword argument(s)"),
                KDE.init(method, ([1.0],), bandwidth = 1.0, unusedarg=true))
