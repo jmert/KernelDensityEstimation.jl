@@ -1,6 +1,6 @@
 using .KDE: estimate
 
-using LinearAlgebra: Cholesky, Diagonal, Symmetric, cholesky
+using LinearAlgebra: Cholesky, Diagonal, I, Symmetric, cholesky
 using Statistics: std
 using Random: Random, randn
 using Unitful
@@ -116,7 +116,6 @@ end
     # also test that default values work
     @test @inferred(init(method, ([1.0],), bandwidth = 1.0)) isa RT
 
-    SB = KDE.SilvermanBandwidth()
     x1 = ([1.0],)
     x2 = ([1.0], [1.0])
     x3 = ([1.0], [1.0], [1.0])
@@ -124,30 +123,63 @@ end
     # info.bounds is passed through as-is and interpreted by KDE.bounds()
     struct BoundsTester end
     KDE.bounds(::Tuple{Vararg{Any, N}}, ::BoundsTester) where {N} = ntuple(i -> (0.0, i, KDE.Open), Val(N))
-    _, _, info = init(method, x1; bandwidth = SB, bounds = BoundsTester())
+    _, _, info = init(method, x1; bounds = BoundsTester())
     @test info.bounds === BoundsTester()
     @test info.domain == ((0.0, 1, KDE.Open),)
-    _, _, info = init(method, x2; bandwidth = SB, bounds = BoundsTester())
+    _, _, info = init(method, x2; bounds = BoundsTester())
     @test info.bounds === BoundsTester()
     @test info.domain == ((0.0, 1, KDE.Open), (0.0, 2, KDE.Open))
-    _, _, info = init(method, x3; bandwidth = SB, bounds = BoundsTester())
+    _, _, info = init(method, x3; bounds = BoundsTester())
     @test info.bounds === BoundsTester()
     @test info.domain == ((0.0, 1, KDE.Open), (0.0, 2, KDE.Open), (0.0, 3, KDE.Open))
 
     # info.bwratio defaults to 8x for each dimension, otherwise must be a correctly-sized
     # real tuple
-    _, _, info = init(method, x1, bandwidth = SB)
+    _, _, info = init(method, x1)
     @test info.bwratio === (8.0,)
-    _, _, info = init(method, x2, bandwidth = SB)
+    _, _, info = init(method, x2)
     @test info.bwratio === (8.0, 8.0)
-    _, _, info = init(method, x3, bandwidth = SB)
+    _, _, info = init(method, x3)
     @test info.bwratio === (8.0, 8.0, 8.0)
-    _, _, info = init(method, x1, bandwidth = SB, bwratio = (0x1,))
+    _, _, info = init(method, x1, bwratio = (0x1,))
     @test info.bwratio === (1.0,)
-    _, _, info = init(method, x2, bandwidth = SB, bwratio = (0x1, 2f0))
+    _, _, info = init(method, x2, bwratio = (0x1, 2f0))
     @test info.bwratio === (1.0, 2.0)
-    _, _, info = init(method, x3, bandwidth = SB, bwratio = (0x1, 2f0, 3))
+    _, _, info = init(method, x3, bwratio = (0x1, 2f0, 3))
     @test info.bwratio === (1.0, 2.0, 3.0)
+
+    # bandwidth defaults to SilvermanBandwidth() the the supported option at all dimensions
+    _, _, info = init(method, x1)
+    @test info.bandwidth_alg isa KDE.SilvermanBandwidth
+    _, _, info = init(method, x2)
+    @test info.bandwidth_alg isa KDE.SilvermanBandwidth
+    _, _, info = init(method, x3)
+    @test info.bandwidth_alg isa KDE.SilvermanBandwidth
+    # manual bandwidths
+    #
+    # 1D is scalar standard deviation
+    _, _, info = init(method, x1, bandwidth = 0x1)
+    @test info.bandwidth == 1.0
+    @test_throws ArgumentError(match"real scalar") init(method, x1, bandwidth = cholesky(I(2)))
+    # for higher dimensions, a scalar is taken to be the diagonal Cholesky factors
+    _, _, info = @inferred init(method, x2, bandwidth = 0x1)
+    @test info.bandwidth.L == cholesky(I(2)).L
+    @test info.bandwidth isa Cholesky{Float64, <:Diagonal{Float64}}
+    _, _, info = init(method, x3, bandwidth = 3)
+    @test info.bandwidth.L == cholesky(3^2 * I(3)).L
+    @test info.bandwidth isa Cholesky{Float64, <:Diagonal{Float64}}
+    # otherwise the Cholesky factorization can be provided directly, which is converted
+    # to an appropriate type
+    C = cholesky(2f0 * I(2))
+    @test C isa Cholesky{Float32, <:Diagonal{Float32}}
+    _, _, info = @inferred init(method, x2, bandwidth = C)
+    @test info.bandwidth.L == C.L
+    @test info.bandwidth isa Cholesky{Float64, <:Diagonal{Float64}}
+    # dense matrix instead of Diagonal as previous
+    C = Cholesky(Matrix(C.L), 'L', 0)
+    _, _, info = @inferred init(method, x2, bandwidth = C)
+    @test info.bandwidth.L == C.L
+    @test info.bandwidth isa Cholesky{Float64, Matrix{Float64}}
 
     # Unused options that make it down to the option processing step log a warning message
     @test_logs((:warn, "Unused keyword argument(s)"),

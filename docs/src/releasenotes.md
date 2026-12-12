@@ -11,6 +11,15 @@ Depth = 2:2
 
 ---
 
+## v0.8.4 — Unreleased
+
+- Improve internal handling of user-provided bandwidths for multivariate estimates
+  - Change the default keyword argument in [`init()`](@ref) to be [`SilvermanBandwidth`](@ref) which is defined for all
+    dimensions; the [`ISJBandwidth`](@ref) estimator remains the default applied from the [`kde`](@ref) method.
+  - A scalar bandwidth argument for multivariate estimates is treated as the standard deviation of an isotropic
+    multivariate Gaussian.
+  - A direct [`Cholesky`](@extref LinearAlgebra.Cholesky) factorization may be provided for multivariate estimates.
+
 ## v0.8.3 — 2026 Dec 08
 
 - Eliminated unnecessary variable boxing in closures, improving codegen quality.

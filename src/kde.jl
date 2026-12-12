@@ -1,4 +1,4 @@
-import LinearAlgebra: Cholesky, ldiv!, rdiv!, rmul!
+import LinearAlgebra: Cholesky, I, ldiv!, rdiv!, rmul!
 import Logging: @warn
 @static if VERSION < v"1.9"
     import Base: invokelatest
@@ -448,7 +448,17 @@ function MultivariateKDEInfo{U,N,D,B,K}(method::AbstractKDEMethod) where {U,N,D,
             #=bandwidth=#nothing, #=kernel=#nothing)
 end
 
+multivariateinfo_basetype(::Type{<:MultivariateKDEInfo{U}}) where {U} = U
+
 multivariateinfo_type_from_axis_eltypes(eltypes::Type...) = _mvtypeinfo_eltypes(eltypes)
+
+# change the storage type of the cholesky factorization
+function multivariateinfo_type_with_choltype(
+        ::Type{<:MultivariateKDEInfo{U, N, D, B, K}},
+        ::Type{<:Cholesky{U, M}}
+    ) where {U, N, D, B, K, T, M<:AbstractMatrix{T}}
+    return MultivariateKDEInfo{U, N, D, Cholesky{U, M}, K}
+end
 
 function _mvtypeinfo_eltypes(eltypes::P) where {N,P<:NTuple{N,Type}}
     # calculate the combined (unitful) type of the density
@@ -576,22 +586,37 @@ end
             bounds = nothing,
             bwratio::Union{Nothing,Tuple{Vararg{Real,N}}} = nothing,
             nbins::Union{Nothing,Tuple{Vararg{Integer,N}}} = nothing,
-            bandwidth::Union{<:Number,<:AbstractBandwidthEstimator} = ISJBandwidth(),
+            bandwidth::Union{<:Real,<:Cholesky,<:AbstractBandwidthEstimator} = ISJBandwidth(),
             kwargs...
         ) where {K<:AbstractKDEMethod, N}
 """
-function init(method::K,
+function init(method::AbstractKDEMethod,
               data::Tuple{Vararg{AbstractVector,N}},
               weights::Union{Nothing,<:AbstractVector} = nothing;
               bounds = nothing,
               bwratio::Union{Nothing,Tuple{Vararg{Real,N}}} = nothing,
               nbins::Union{Nothing,Tuple{Vararg{Integer,N}}} = nothing,
-              bandwidth::Union{<:Number,<:AbstractBandwidthEstimator} = ISJBandwidth(),
-              kwargs...) where {K<:AbstractKDEMethod, N}
+              bandwidth::Union{<:Real,<:Cholesky,<:AbstractBandwidthEstimator} = SilvermanBandwidth(),
+              kwargs...) where {N}
     @nospecialize method bounds
-    info = multivariateinfo_type_from_axis_eltypes(map(eltype, data)...)(method)
+    mvitype = multivariateinfo_type_from_axis_eltypes(map(eltype, data)...)
+    U = multivariateinfo_basetype(mvitype)
+
+    if N == 1
+        bandwidth isa Cholesky && throw(ArgumentError("univariate bandwidth must be a real scalar"))
+    elseif bandwidth isa Real
+        bandwidth = Cholesky(U(bandwidth) * I(N), 'L', 0)
+        mvitype = multivariateinfo_type_with_choltype(mvitype, typeof(bandwidth))
+    elseif bandwidth isa Cholesky
+        if eltype(bandwidth) != U
+            bandwidth = convert(Cholesky{U}, bandwidth)
+        end
+        mvitype = multivariateinfo_type_with_choltype(mvitype, typeof(bandwidth))
+    end
+
+    info = mvitype(method)
     info.bounds = bounds
-    info.bwratio = isnothing(bwratio) ? ntuple(_ -> 8, Val(N)) : bwratio
+    info.bwratio = isnothing(bwratio) ? ntuple(_ -> 8one(U), Val(N)) : bwratio
     info.domain = domain = KernelDensityEstimation.bounds(data, bounds)
     info.nbins = nbins
     info.neffective = neff = effective_samples(data, domain, weights)
@@ -606,7 +631,7 @@ function init(method::K,
         # different expressions) and also Hansen (2009) Sec 2.11 (which helps clarify).
         if m > 1
             # p = 1 // (4 + N) - 1 // (4m + N)
-            p = inv(oftype(neff, 4 + N)) - inv(oftype(neff, 4m + N))
+            p = inv(U(4 + N)) - inv(U(4m + N))
             if N == 1
                 bw *= neff ^ p
             else
