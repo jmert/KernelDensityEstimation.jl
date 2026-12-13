@@ -11,15 +11,18 @@ Depth = 2:2
 
 ---
 
-## v0.8.4 — Unreleased
+## v0.8.4 — 2026 Dec 13
 
 - Improve internal handling of user-provided bandwidths for multivariate estimates
   - Change the default keyword argument in [`init()`](@ref) to be [`SilvermanBandwidth`](@ref) which is defined for all
-    dimensions; the [`ISJBandwidth`](@ref) estimator remains the default applied from the [`kde`](@ref) method.
+    dimensionalities; the [`ISJBandwidth`](@ref) estimator remains the default applied from the [`kde`](@ref) method for
+    univariate estimates.
   - A scalar bandwidth argument for multivariate estimates is treated as the standard deviation of an isotropic
     multivariate Gaussian.
   - A direct [`Cholesky`](@extref LinearAlgebra.Cholesky) factorization may be provided for multivariate estimates.
 - Fixed a bug in applying the [`MultiplicativeBiasKDE`](@ref) method to estimates with three or more dimensions.
+
+---
 
 ## v0.8.3 — 2026 Dec 08
 
