@@ -19,6 +19,9 @@ Depth = 2:2
   roughly 35×, with extra allocations effectively entirely eliminated (~800,000 → 4).
 - Reduced allocation overhead of the [`ISJBandwidth`](@ref) bandwidth estimator, which simultaneously reduces package
   image size (by eliminating recursion into [`init`](@ref) and the resulting impact on type inference).
+- Changed the default internal binning used by the [`ISJBandwidth`](@ref) estimator from [`HistogramBinning`](@ref)
+  to [`LinearBinning`](@ref) in order to be more robust to data distributions with periodicity / discretization
+  patterns.
 
 ---
 

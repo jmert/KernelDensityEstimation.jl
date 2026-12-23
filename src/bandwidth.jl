@@ -352,7 +352,7 @@ See also [`SilvermanBandwidth`](@ref)
 ## Fields
 - `binning::`[`AbstractBinningKDE`](@ref): The binning type to apply to a data vector as the
   first step of bandwidth estimation.
-  Defaults to [`HistogramBinning()`](@ref).
+  Defaults to [`LinearBinning()`](@ref).
 
 - `bwratio::Real`: The relative resolution of the binned data used by the ISJ plug-in
   estimator — there are `bwratio` bins per interval of size ``h₀``, where the intial
@@ -370,7 +370,7 @@ See also [`SilvermanBandwidth`](@ref)
 - [Botev2010](@citet)
 """
 Base.@kwdef struct ISJBandwidth{B<:AbstractBinningKDE,R<:Real} <: AbstractBandwidthEstimator
-    binning::B = HistogramBinning()
+    binning::B = LinearBinning()
     bwratio::R = 2
     niter::Int = 7
     fallback::Bool = true

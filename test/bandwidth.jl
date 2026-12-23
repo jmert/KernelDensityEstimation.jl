@@ -1,7 +1,8 @@
 using FFTW
 using LinearAlgebra: I
 using Random: Random, randn
-using Statistics: std, var
+using StableRNGs
+using Statistics: std
 using Unitful
 
 gaussian(x, σ) = exp.(-x .^ 2 ./ 2σ^2) ./ sqrt(2oftype(σ, π) * σ^2)
@@ -254,7 +255,7 @@ end # Silverman Bandwidth
         v = filter(>(0), view(rv_norm_long, 1:20_000))
         open_h = KDE.bandwidth(ISJBandwidth(), v, (0.0, 6.0σ, KDE.Open))
         close_h = KDE.bandwidth(ISJBandwidth(), v, (0.0, 6.0σ, KDE.ClosedLeft))
-        @test 5open_h < close_h
+        @test 4.5open_h < close_h
     end
 
     # The ISJ estimator fails in some cases. Easy examples are:
@@ -284,6 +285,96 @@ end # Silverman Bandwidth
         σ = Quantity(rv_norm_σ, u"m")
         v = Quantity.(view(rv_norm_long, 1:100), u"m")
         @test (@inferred KDE.bandwidth(KDE.ISJBandwidth(fallback = false), v, (-6σ, 6σ, KDE.Open))) isa Float64
+    end
+
+    @testset "Partially Discretized Data" begin
+        silv = KDE.SilvermanBandwidth()
+        isjh = KDE.ISJBandwidth(binning = KDE.HistogramBinning())
+        isjl = KDE.ISJBandwidth(binning = KDE.LinearBinning())
+
+        # choose a large number so that the distribution is well sampled
+        N = 200_000
+        rng = StableRNG(1)
+        # Sample
+        #   x ~ Gamma(α = 7/2, θ = 2/7)
+        # without Distributions.jl. Let ν = 7 so that α = ν/2, θ = 2/ν:
+        #   x ~ Gamma(ν/2, 2/ν)
+        # Multiply the scale factor by ν to eliminate it
+        #  νx ~ Gamma(ν/2, 2)
+        # which is a special case related to the Chisq distribution:
+        #  νx ~ Chisq(ν)
+        #   x ~ Chisq(ν) / ν
+        # Finally, Chisq is the sum of squared random deviates:
+        #   x ~ sum(abs2, randn(ν)) / ν
+        α = 7 // 2
+        ν = Int(2α)
+        X = [sum(abs2, randn(rng, ν)) / ν for _ in 1:N]
+
+        bounds = (0.0, Inf, KDE.ClosedLeft)
+        bw_silv = KDE.bandwidth(silv, X, bounds)
+        bw_isjh = KDE.bandwidth(isjh, X, bounds)
+        bw_isjl = KDE.bandwidth(isjl, X, bounds)
+        # the silverman bandwidth is greater than the ISJ bandwidth estimate, but the ISJ
+        # bandwidth is still roughly bounded to a similar magnitude
+        @test 0.6bw_silv < bw_isjh < bw_silv
+        # and the histogramming and linear binning are approximately the same
+        @test bw_isjh ≈ bw_isjl  rtol = 0.01
+
+        function discretize(raw, δ = 1e-3; w = 0.25, b = 4, ϵ = 0.2)
+            local rng = StableRNG(2)
+            return map(raw) do z
+                # assign to coarse bucket with chance ``w``
+                c = rand(rng) < w ? b : 1
+                # coarse or fine discretization scale
+                s = δ * c
+                # round to desired scale ``δc`` (centered on ``δ``-width bins)
+                t = s * round((z - δ / 2) / s) + δ / 2
+                # add back some small fraction of random jitter
+                return t + ϵ * (z - t)
+            end
+        end
+
+        #=
+        function generate_sweep(raw)
+            sweep = 2.0 .^ range(-2, 2, 1500)
+            isj_hist = KDE.ISJBandwidth(binning = KDE.HistogramBinning(), niter = 7, bwratio = 2.0)
+            isj_linr = KDE.ISJBandwidth(binning = KDE.LinearBinning(), niter = 7, bwratio = 2.0)
+            bounds = (0.0, Inf, KDE.ClosedLeft)
+            bws = map(sweep) do s
+                data = discretize(raw, 1e-3s)
+                (
+                    KDE.bandwidth(isj_hist, data, bounds),
+                    KDE.bandwidth(isj_linr, data, bounds),
+                )
+            end
+            hist = getindex.(bws, 1)
+            linr = getindex.(bws, 2)
+            return (; sweep, hist, linr)
+        end
+        scale, bw_hist, bw_linr = generate_sweep(X)
+        =#
+        # then plot bw_hist and bw_linr to choose a δ that gives a representatively-low estimate
+        δ = 1.7145760557683323e-3
+        # perodicity (relative to scale) and fraction in the coarse scale
+        b, w = 4, 0.25
+        # retained jitter within the bin scale
+        ϵ = 0.2
+
+        Y = discretize(X, δ; w, b, ϵ)
+
+        # with the rounding biases, the histogram binning will shrink to much smaller
+        # bandwidth from the comb-like pattern in the histogram
+        bw_isjh_dsc = KDE.bandwidth(isjh, Y, bounds)
+        @test bw_isjh_dsc < bw_isjh / 4
+        @test bw_isjh_dsc < bw_isjl / 4
+        # in contrast, the linear binning will smooth over the discretization and recover an
+        # approximately comparable bandwidth as the unadjusted data
+        bw_isjl_dsc = KDE.bandwidth(isjl, Y, bounds)
+        @test bw_isjl_dsc ≈ bw_isjh  rtol = 1e-2
+        @test bw_isjl_dsc ≈ bw_isjl  rtol = 1e-3
+
+        # the default is to use linear binning for the more invariant effect it has
+        @test KDE.bandwidth(KDE.ISJBandwidth(), Y, bounds) ≈ bw_isjl_dsc
     end
 end  # ISJ Bandwidth
 
