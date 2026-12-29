@@ -122,7 +122,13 @@ end
 
     # info.bounds is passed through as-is and interpreted by KDE.bounds()
     struct BoundsTester end
-    KDE.bounds(::Tuple{Vararg{Any, N}}, ::BoundsTester) where {N} = ntuple(i -> (0.0, i, KDE.Open), Val(N))
+    function KDE.bounds(data::Tuple{Vararg{AbstractVector, N}}, ::BoundsTester) where {N}
+        return ntuple(Val(N)) do i
+            T = eltype(data[i])
+            (zero(T), i * one(T), KDE.Open)
+        end
+    end
+
     _, _, info = init(method, x1; bounds = BoundsTester())
     @test info.bounds === BoundsTester()
     @test info.domain == ((0.0, 1, KDE.Open),)
@@ -184,6 +190,13 @@ end
     # Unused options that make it down to the option processing step log a warning message
     @test_logs((:warn, "Unused keyword argument(s)"),
                KDE.init(method, ([1.0],), bandwidth = 1.0, unusedarg=true))
+
+    # Due to `@nospecialize(bounds::Any)`, the method is sensitive to choices of Julia's
+    # type inference and inlining algorithm — verify that appropriate function barriers
+    # are in place so that expensive unspecialized calculations are avoided.
+    rv_big = rand(200_000)
+    init(method, (rv_big,), nothing)  # warmup
+    @test (@allocated init(method, (rv_big,), nothing)) < 500
 end
 
 @testset "Bounds Handling" begin

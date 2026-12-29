@@ -90,7 +90,7 @@ function bounds(data::Tuple{Vararg{AbstractVector,N}},
     return ntuple(Val(N)) do ii
         x = data[ii]
         lo, hi, boundary = specs[ii]
-        T = eltype(x)
+        T = float(eltype(x))
 
         isvalid(v, neg) = isnothing(v) || isfinite(v) || (isinf(v) && signbit(v) == neg)
         isvalid(lo, true)  || throw(ArgumentError("Invalid lower bound: `lo = $lo`"))
@@ -121,8 +121,8 @@ function bounds(data::Tuple{Vararg{AbstractVector,N}},
                 b = max(b, xi)
             end
             # refine limits where necessary
-            lo′ = isnothing(lo) ? a : T(lo)
-            hi′ = isnothing(hi) ? b : T(hi)
+            lo′ = isnothing(lo) ? T(a) : T(lo)
+            hi′ = isnothing(hi) ? T(b) : T(hi)
         else
             lo′, hi′ = T(lo), T(hi)
         end
@@ -580,25 +580,56 @@ end
 
 """
     data, weights, info = init(
-            method::K,
+            method::AbstractKDEMethod,
             data::Tuple{Vararg{AbstractVector,N}},
             weights::Union{Nothing,<:AbstractVector} = nothing;
-            bounds = nothing,
+            bounds::Any = nothing,
             bwratio::Union{Nothing,Tuple{Vararg{Real,N}}} = nothing,
             nbins::Union{Nothing,Tuple{Vararg{Integer,N}}} = nothing,
             bandwidth::Union{<:Real,<:Cholesky,<:AbstractBandwidthEstimator} = ISJBandwidth(),
             kwargs...
         ) where {K<:AbstractKDEMethod, N}
 """
-function init(method::AbstractKDEMethod,
-              data::Tuple{Vararg{AbstractVector,N}},
-              weights::Union{Nothing,<:AbstractVector} = nothing;
-              bounds = nothing,
-              bwratio::Union{Nothing,Tuple{Vararg{Real,N}}} = nothing,
-              nbins::Union{Nothing,Tuple{Vararg{Integer,N}}} = nothing,
-              bandwidth::Union{<:Real,<:Cholesky,<:AbstractBandwidthEstimator} = SilvermanBandwidth(),
-              kwargs...) where {N}
+function init(
+        method::AbstractKDEMethod,
+        data::Tuple{Vararg{AbstractVector, N}},
+        weights::Union{Nothing, <:AbstractVector} = nothing;
+        bounds::Any = nothing,
+        bwratio::Union{Nothing, Tuple{Vararg{Real, N}}} = nothing,
+        nbins::Union{Nothing, Tuple{Vararg{Integer, N}}} = nothing,
+        bandwidth::Union{<:Real, <:Cholesky, <:AbstractBandwidthEstimator} = SilvermanBandwidth(),
+        kwargs...
+    ) where {N}
     @nospecialize method bounds
+
+    # Warn if we received any parameters which should have been consumed earlier in
+    # the pipeline
+    if length(kwargs) > 0
+        invokelatest(_warn_unused, kwargs)::Nothing
+    end
+
+    # refine to the concrete type of `domain` from the unspecialized `bounds::Any`
+    D = ntuple(Val(N)) do i
+        Ei = float(eltype(data[i]))
+        Tuple{Ei, Ei, Boundary.T}
+    end
+    domain = KernelDensityEstimation.bounds(data, bounds)::Tuple{D...}
+
+    return _init(method, data, weights, bounds, domain, bwratio, nbins, bandwidth)
+end
+
+function _init(
+        method::AbstractKDEMethod,
+        data::Tuple{Vararg{AbstractVector, N}},
+        weights::Union{Nothing, <:AbstractVector},
+        bounds::Any,
+        domain::Tuple{Vararg{Tuple{Ei, Ei, Boundary.T} where Ei, N}},
+        bwratio::Union{Nothing, Tuple{Vararg{Real, N}}},
+        nbins::Union{Nothing, Tuple{Vararg{Integer, N}}},
+        bandwidth::Union{<:Real, <:Cholesky, <:AbstractBandwidthEstimator},
+    ) where {N}
+    @nospecialize method
+
     mvitype = multivariateinfo_type_from_axis_eltypes(map(eltype, data)...)
     U = multivariateinfo_basetype(mvitype)
 
@@ -617,7 +648,7 @@ function init(method::AbstractKDEMethod,
     info = mvitype(method)
     info.bounds = bounds
     info.bwratio = isnothing(bwratio) ? ntuple(_ -> 8one(U), Val(N)) : bwratio
-    info.domain = domain = KernelDensityEstimation.bounds(data, bounds)
+    info.domain = domain
     info.nbins = nbins
     info.neffective = neff = effective_samples(data, domain, weights)
 
@@ -643,11 +674,6 @@ function init(method::AbstractKDEMethod,
         info.bandwidth = bandwidth
     end
 
-    # Warn if we received any parameters which should have been consumed earlier in
-    # the pipeline
-    if length(kwargs) > 0
-        invokelatest(_warn_unused, kwargs)::Nothing
-    end
     return data, weights, info
 end
 

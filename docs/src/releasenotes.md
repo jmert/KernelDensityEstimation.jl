@@ -11,6 +11,15 @@ Depth = 2:2
 
 ---
 
+## v0.8.5 — Unreleased
+
+- Fixed a regression that impacts Julia v1.11+ (due to changes in Julia's inlining choices) that caused excessive
+  dynamic dispatch and allocations.
+  On Julia v1.13 with a univariate length-200000 vector, the time to prepare for density estimation is decreased by
+  roughly 35×, with extra allocations effectively entirely eliminated (~800,000 → 4).
+
+---
+
 ## v0.8.4 — 2026 Dec 13
 
 - Improve internal handling of user-provided bandwidths for multivariate estimates
