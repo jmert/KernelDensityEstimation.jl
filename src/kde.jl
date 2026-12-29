@@ -710,7 +710,14 @@ function _domain_to_edgeranges(info::MultivariateKDEInfo{U,N}) where {U,N}
     bwratio = something(info.bwratio)
     nbins = info.nbins
     _, bbox = _bandwidth_bbox(info)
-
+    return _domain_to_edgeranges(domain, bwratio, nbins, bbox)
+end
+function _domain_to_edgeranges(
+        domain::Tuple{Vararg{Tuple{Any, Any, Boundary.T}, N}},
+        bwratio::Tuple{Vararg{U, N}},
+        nbins::Union{Tuple{Vararg{Int, N}}, Nothing},
+        bbox::Tuple{Vararg{U, N}},
+    ) where {U, N}
     return ntuple(Val(N)) do ii
         lo, hi, bc = domain[ii]
         bw = bbox[ii] * oneunit(lo)

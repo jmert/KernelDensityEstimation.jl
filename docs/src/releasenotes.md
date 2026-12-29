@@ -17,6 +17,8 @@ Depth = 2:2
   dynamic dispatch and allocations.
   On Julia v1.13 with a univariate length-200000 vector, the time to prepare for density estimation is decreased by
   roughly 35×, with extra allocations effectively entirely eliminated (~800,000 → 4).
+- Reduced allocation overhead of the [`ISJBandwidth`](@ref) bandwidth estimator, which simultaneously reduces package
+  image size (by eliminating recursion into [`init`](@ref) and the resulting impact on type inference).
 
 ---
 

@@ -354,7 +354,7 @@ See also [`SilvermanBandwidth`](@ref)
   first step of bandwidth estimation.
   Defaults to [`HistogramBinning()`](@ref).
 
-- `bwratio::Int`: The relative resolution of the binned data used by the ISJ plug-in
+- `bwratio::Real`: The relative resolution of the binned data used by the ISJ plug-in
   estimator — there are `bwratio` bins per interval of size ``h₀``, where the intial
   rough initial bandwidth estimate is given by the [`SilvermanBandwidth`](@ref) estimator.
   Defaults to 2.
@@ -376,22 +376,27 @@ Base.@kwdef struct ISJBandwidth{B<:AbstractBinningKDE,R<:Real} <: AbstractBandwi
     fallback::Bool = true
 end
 
-function bandwidth(isj::ISJBandwidth,
-                   data::Tuple{AbstractVector},
-                   bounds::Tuple{Tuple{Any,Any,Boundary.T}},
-                   weights::Union{Nothing,<:AbstractVector} = nothing
-                   )
-    T = float(eltype(first(data)))
+function bandwidth(
+        isj::ISJBandwidth,
+        data::Tuple{AbstractVector},
+        bounds::Tuple{Tuple{Any, Any, Boundary.T}},
+        weights::Union{Nothing,<:AbstractVector} = nothing
+    )
+    T = float(eltype(data[1]))
     U = _unitless(T)
     # The Silverman bandwidth estimator should be sufficient to obtain a fine-enough
     # binning that the ISJ algorithm can iterate.
-    # We need a histogram, so just reuse the binning base case of the estimator pipeline
-    # to provide what we need.
-    (x, f), info = estimate(isj.binning, data, weights; bounds, bwratio = (isj.bwratio,),
-                            bandwidth = SilvermanBandwidth())
+    bw = bandwidth(SilvermanBandwidth(), data, bounds, weights)
+    # We need a histogram, so reuse the machinery of the histogram estimator
+    # N.B. We inline the operations instead of using the estimate(::AbstractBinning(), ...)
+    #      pipeline in order to avoid the overhead of allocating the `info` struct which
+    #      the pipeline requires but we would throw away.
+    domain = KernelDensityEstimation.bounds(data, bounds)
+    neff = effective_samples(data, domain, weights)
+    edges = _domain_to_edgeranges(domain, (U(isj.bwratio),), nothing, (bw,))
+    f = Histogramming._histogram(isj.binning, data, edges; weights)
+    x, = _edgerange_to_centers(edges)
 
-    bandwidth = info.bandwidth[1]
-    neff = info.neffective
     Δx = step(x) / oneunit(T)
     # The core of the ISJ algorithm works in a normalized unit system where Δx = 1.
     # Two things of note:
@@ -399,7 +404,7 @@ function bandwidth(isj::ISJBandwidth,
     #   1. We initialize the fixed-point algorithm with the Silverman bandwidth, but
     #      scaled correctly for the change in axis. Then afterwards, the ISJ bandwidth
     #      will need to be scaled back to the original axis, e.g. h → Δx × h
-    h₀ = bandwidth / Δx
+    h₀ = bw / Δx
     #   2. Via the Fourier scaling theorem, f(x / Δx) ⇔ Δx × f̂(k), we must scale the DCT
     #      by the grid step size.
     f̂ = similar(f, U)
@@ -415,7 +420,7 @@ function bandwidth(isj::ISJBandwidth,
     # Check that the fixed-point solver converged to a positive value
     if isnan(h) || h < zero(h)
         if isj.fallback
-            h = bandwidth  # fallback to the Silverman estimate
+            h = bw  # fallback to the Silverman estimate
         else
             throw(ErrorException("ISJ estimator failed to converge. More data is needed."))
         end
