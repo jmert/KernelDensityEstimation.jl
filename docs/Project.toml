@@ -24,7 +24,7 @@ DocumenterCitations = "1.5"
 DocumenterInterLinks = "1"
 KernelDensity = "0.6"
 Makie = "0.24.9"  # need CairoMakie >=0.15.9
-MarkdownAST = "0.1"
+MarkdownAST = "0.1.2"
 Plots = "1"
 UnicodePlots = "3.4"
 julia = "1.10"
