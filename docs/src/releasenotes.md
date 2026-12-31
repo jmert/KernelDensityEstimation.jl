@@ -11,7 +11,7 @@ Depth = 2:2
 
 ---
 
-## v0.8.5 — Unreleased
+## v0.8.5 — 2026 Dec 30
 
 - Fixed a regression that impacts Julia v1.11+ (due to changes in Julia's inlining choices) that caused excessive
   dynamic dispatch and allocations.
